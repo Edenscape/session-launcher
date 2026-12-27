@@ -1,0 +1,64 @@
+# Builds Session-Launcher.exe and attaches it to a GitHub release when a tag like v1.0.0 is made.
+# The app is opened on a real Windows machine first; if its window stays blank, nothing is released.
+name: Release
+on:
+  push:
+    branches: [main]   # builds and tests without releasing
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - uses: actions/setup-go@v5
+        with: { go-version: stable }
+      - run: python build_page.py
+      - run: go vet .
+      - run: go test -v .
+      - run: go build -trimpath -ldflags "-s -w -H windowsgui" -o Session-Launcher.exe .
+      - name: Open the app and check its page is drawn
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $p = Start-Process .\Session-Launcher.exe -PassThru
+          $drawn = $false
+          foreach ($i in 1..30) {
+            Start-Sleep 2
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            [System.Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $img.Size)
+            $img.Save("$pwd\window.png")
+            # the launch block is a large area of #2a5ff0
+            $n = 0
+            for ($x = 0; $x -lt $b.Width; $x += 8) { for ($y = 0; $y -lt $b.Height; $y += 8) {
+              $c = $img.GetPixel($x, $y)
+              if ([Math]::Abs($c.R - 42) -lt 8 -and [Math]::Abs($c.G - 95) -lt 8 -and [Math]::Abs($c.B - 240) -lt 8) { $n++ }
+            } }
+            if ($n -gt 150) { $drawn = $true; break }
+          }
+          $p.Refresh()
+          "title: $($p.MainWindowTitle); blue points: $n; running: $(-not $p.HasExited)"
+          if (-not $drawn -or $p.HasExited) { exit 1 }
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window, path: window.png }
+      - uses: actions/upload-artifact@v4
+        with: { name: download, path: Session-Launcher.exe }
+  release:
+    needs: windows
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: download }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: Session-Launcher.exe

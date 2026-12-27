@@ -1,0 +1,6 @@
+index.html
+*.exe
+*.zip
+*.png
+!docs/*.png
+!winres/*.png

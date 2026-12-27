@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Launcher</title>
+<style>
+/*FONT*/
+/* Session Launcher: black, white and one blue. Signature: the solid blue launch block. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b0c0f);--card:light-dark(#f3f4f7,#16181d);--ink:light-dark(#0d1017,#f2f3f5);
+--mut:light-dark(#5c6370,#9ba1aa);--line:light-dark(#e3e5ea,#262a31);--acc:#2a5ff0;--acc-ink:#fff;--acc-text:light-dark(#2a5ff0,#8aa5ff);
+--ok:light-dark(#177a45,#5fd18f);--bad:light-dark(#c62828,#ff8a80);--warn:light-dark(#8a5200,#ffb547);
+--r:20px;--r-s:12px;--font:"Space Grotesk",system-ui,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--font);font-variant-numeric:tabular-nums}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--acc-text);outline-offset:2px}
+.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.wrap{max-width:560px;margin:0 auto;padding:0 20px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.top{padding:14px 0 10px}
+#tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px}
+.tab{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);white-space:nowrap;font-weight:500;color:var(--mut);display:flex;align-items:center}
+.tab[aria-current]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab.plus{padding:0 10px}
+.block{background:var(--acc);color:var(--acc-ink);border-radius:var(--r);padding:20px}
+.block .hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.block h1{margin:0;font-size:28px;line-height:1.1;font-weight:700;letter-spacing:-.02em;overflow-wrap:anywhere}
+.block p{margin:6px 0 0;font-weight:500}
+#edit-s{width:44px;height:44px;margin:-8px -8px 0 0;display:grid;place-items:center;border-radius:999px}
+#edit-s:focus-visible,#go:focus-visible{outline-color:#fff}
+#go{margin-top:18px;width:100%;min-height:56px;border-radius:999px;background:#fff;color:#0d1017;font-weight:700;font-size:18px}
+#go:disabled{opacity:.75;cursor:default}
+.grp{margin-top:26px}
+.grp h2{margin:0 0 4px;font-size:16px;font-weight:700}
+.grp ul,#found-list{list-style:none;margin:0;padding:0}
+.grp li{border-bottom:1px solid var(--line)}
+.row{width:100%;min-height:56px;padding:8px 0;display:flex;align-items:center;gap:12px;text-align:left}
+.row>.ic{color:var(--mut)}
+.nm{flex:1;min-width:0;display:grid}
+.nm b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small,.pick small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm small.warn{color:var(--warn)}
+.st{display:flex;align-items:center;gap:4px;font-size:14px;font-weight:500;white-space:nowrap;animation:pop .25s ease-out}
+.st .ic{width:18px;height:18px}
+.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}
+@keyframes pop{from{opacity:0;transform:translateX(6px)}}
+.empty{color:var(--mut);padding:14px 0;font-size:15px}
+.add{min-height:44px;margin-top:6px;display:flex;align-items:center;gap:8px;font-weight:500;color:var(--acc-text)}
+main{padding-bottom:96px!important}
+.time{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.time b{font-weight:500}
+.scrim{position:fixed;inset:0;background:rgb(0 0 0/.5);display:flex;align-items:flex-end;justify-content:center;z-index:5}
+.sheet{background:var(--bg);width:100%;max-width:520px;max-height:92dvh;overflow:auto;border-radius:var(--r) var(--r) 0 0;padding:16px 20px 20px;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media (min-width:640px){.scrim{align-items:center}.sheet{border-radius:var(--r);animation:fade .18s}}
+@keyframes fade{from{opacity:0}}
+.sheet header{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+.sheet h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+#sh-x{width:44px;height:44px;margin-right:-10px;display:grid;place-items:center;border-radius:999px}
+.fld{display:grid;gap:6px;margin-top:12px;font-weight:500;font-size:14px}
+.fld input[type=text],#fq{min-height:48px;padding:0 14px;border-radius:var(--r-s);border:1px solid var(--line);background:var(--card);font-size:16px;font-weight:400;width:100%}
+.seg{display:flex;gap:8px;margin-top:12px}
+.seg button{flex:1;min-height:44px;border-radius:999px;border:1px solid var(--line);font-weight:500;color:var(--mut)}
+.seg button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+.chk{display:flex;align-items:center;gap:10px;min-height:44px;margin-top:8px}
+.chk input{width:20px;height:20px;accent-color:var(--acc)}
+#sh-err{color:var(--bad);font-size:14px;margin:8px 0 0}
+.acts{display:flex;gap:10px;margin-top:16px}
+.acts button{min-height:48px;padding:0 20px;border-radius:999px;font-weight:700}
+#sh-save{flex:1;background:var(--acc);color:var(--acc-ink)}
+#sh-del{border:1px solid var(--line);color:var(--bad)}
+#found{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
+#found h3{margin:0 0 8px;font-size:15px;font-weight:700}
+#found-list{max-height:240px;overflow:auto;margin-top:6px}
+#found-list li{border-bottom:1px solid var(--line)}
+.pick{width:100%;min-height:48px;padding:6px 0;display:grid;text-align:left}
+.pick b{font-weight:500}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);border-radius:999px;padding:0 8px 0 18px;min-height:48px;display:flex;align-items:center;gap:10px;z-index:9;font-weight:500;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgb(0 0 0/.25);animation:fade .18s}
+#toast span{padding-right:10px}
+#toast button{min-height:36px;padding:0 14px;border-radius:999px;font-weight:700;border:1px solid currentColor}
+</style>
+</head>
+<body>
+<svg hidden>
+<symbol id="i-app" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9l6 6M15 9l-6 6"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+<symbol id="i-pen" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+</svg>
+<div class="wrap"><header class="top"><nav id="tabs" aria-label="Sessions"></nav></header></div>
+<main class="wrap">
+<section class="block" aria-labelledby="sname">
+<div class="hd"><div><h1 id="sname"></h1><p id="ssum"></p></div>
+<button type="button" id="edit-s" aria-label="Rename session"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pen"/></svg></button></div>
+<button type="button" id="go">Start session</button>
+</section>
+<section class="grp"><h2>Opens</h2><ul id="opens"></ul>
+<button type="button" class="add" data-add="open"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add app or link</button></section>
+<section class="grp"><h2>Closes first</h2><ul id="closes"></ul>
+<button type="button" class="add" data-add="close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-plus"/></svg>Add app to close</button></section>
+<section class="grp"><h2>Play time this week</h2><ul id="times"></ul></section>
+</main>
+<div class="scrim" id="sheet" hidden>
+<form class="sheet" id="f" role="dialog" aria-modal="true" aria-labelledby="sh-title" novalidate>
+<header><h2 id="sh-title"></h2><button type="button" id="sh-x" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+<div class="seg" id="sh-kind"><button type="button" data-kind="app">App</button><button type="button" data-kind="link">Link</button></div>
+<label class="fld">Name<input type="text" id="f-name" autocomplete="off"></label>
+<label class="fld" id="row-target"><span id="lb-target"></span><input type="text" id="f-target" autocomplete="off" spellcheck="false"></label>
+<div id="row-screen"><div class="fld">Where it opens</div>
+<div class="seg" id="sh-screen" style="margin-top:6px"><button type="button" data-screen="0">Leave it</button><button type="button" data-screen="1">Main screen</button><button type="button" data-screen="2">Second screen</button></div></div>
+<label class="chk" id="row-force"><input type="checkbox" id="f-force"><span id="lb-check"></span></label>
+<p id="sh-err" role="alert" hidden></p>
+<div class="acts"><button type="submit" id="sh-save">Save</button><button type="button" id="sh-del">Remove</button></div>
+<div id="found" hidden><h3 id="found-h"></h3>
+<input type="text" id="fq" placeholder="Search" aria-label="Search" autocomplete="off">
+<ul id="found-list"></ul>
+<button type="button" class="add" id="found-all" hidden></button></div>
+</form>
+</div>
+<div id="toast" role="status" hidden><span id="toast-t"></span><button type="button" id="toast-u" hidden>Undo</button></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+const uid = () => Math.random().toString(36).slice(2, 9);
+const clean = s => String(s || '').replace(/["\r\n]/g, '').trim();
+
+/* ---------- bridge to the Windows side (main.go) ---------- */
+let callId = 0; const waiting = new Map();
+const pc = (fn, ...args) => new Promise((ok, no) => {
+  const id = ++callId; waiting.set(id, [ok, no]);
+  window.chrome.webview.postMessage(JSON.stringify({ id, fn, args: args.map(String) }));
+});
+window.__done = (id, err, val) => { const w = waiting.get(id); waiting.delete(id); if (w) err ? w[1](new Error(err)) : w[0](val); };
+
+function ic(n) {
+  const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use');
+  s.setAttribute('class', 'ic'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  u.setAttribute('href', '#i-' + n); s.append(u); return s;
+}
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [a, v] of Object.entries(props)) {
+    if (a === 'on') for (const [ev, fn] of Object.entries(v)) e.addEventListener(ev, fn);
+    else if (a === 'text') e.textContent = v;
+    else if (v !== false && v != null) e.setAttribute(a, v === true ? '' : v);
+  }
+  e.append(...kids.filter(k => k != null));
+  return e;
+}
+
+/* ---------- state ---------- */
+const fresh = () => { const id = uid(); return { v: 2, current: id, active: null, log: [], sessions: [{ id, name: 'My game', auto: false, close: [], open: [] }] }; };
+const norm = s => { s.log ||= []; s.active ||= null; return s; };
+
+let state = fresh(), running = false, mode = 'start', status = {}, sh = null;
+let found = { open: null, close: null }, toastT, prevNames = null;
+const steamDirs = new Map(), mcache = new Map();
+const cur = () => state.sessions.find(s => s.id === state.current) || state.sessions[0];
+const sess = id => state.sessions.find(s => s.id === id);
+const activeHere = () => !!state.active && state.active.sid === cur().id;
+
+const save = () => pc('save', JSON.stringify(state, null, 1)).catch(() => toast("Couldn't save to this PC"));
+function commit() { save(); render(); setTray(); }
+
+/* ---------- play time ---------- */
+const fmt = ms => { const m = Math.max(0, Math.round(ms / 60000)), hr = Math.floor(m / 60); return hr ? `${hr} h ${m % 60} min` : `${m} min`; };
+function weekStart() { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return d.getTime(); }
+function played(sid) {
+  const ws = weekStart(), a = state.active;
+  let t = 0;
+  for (const l of state.log) if (l.sid === sid && l.end > ws) t += l.end - Math.max(l.start, ws);
+  if (a && a.sid === sid) t += Math.max(0, (a.gameEnd || Date.now()) - Math.max(a.start, ws));
+  return t;
+}
+function logActive() {
+  const a = state.active; if (!a) return;
+  state.log.push({ sid: a.sid, name: sess(a.sid)?.name || '', start: a.start, end: a.gameEnd || Date.now() });
+  if (state.log.length > 600) state.log.splice(0, state.log.length - 600);
+  state.active = null;
+}
+
+/* ---------- render ---------- */
+function sum() {
+  const s = cur(), a = state.active;
+  $('#ssum').textContent = a && a.sid === s.id
+    ? (a.gameEnd ? `Game closed · played ${fmt(a.gameEnd - a.start)}` : `Running ${fmt(Date.now() - a.start)}`)
+    : !s.open.length ? 'Add your game first, then the apps you use with it'
+    : `Opens ${s.open.length}` + (s.close.length ? ` · closes ${s.close.length} first` : '') + (s.auto ? ' · starts with the game' : '');
+}
+function drawTimes() {
+  const rows = state.sessions.map(s => [s.name, played(s.id)]).filter(r => r[1] >= 30000);
+  $('#times').replaceChildren(...rows.map(([n, t]) => h('li', { class: 'time' }, h('b', { text: n }), h('span', { text: fmt(t) }))));
+  if (!rows.length) $('#times').append(h('li', { class: 'empty', text: 'Nothing played yet this week.' }));
+}
+function render() {
+  const s = cur();
+  $('#tabs').replaceChildren(
+    ...state.sessions.map(x => h('button', { class: 'tab', type: 'button', 'aria-current': x.id === s.id ? 'true' : null, text: x.name,
+      on: { click() { if (running) return; state.current = x.id; status = {}; commit(); } } })),
+    h('button', { class: 'tab plus', type: 'button', 'aria-label': 'New session', on: { click: () => openSheet('session', null) } }, ic('plus')));
+  $('#sname').textContent = s.name;
+  sum();
+  $('#go').disabled = running;
+  $('#go').textContent = running ? (mode === 'end' ? 'Ending…' : 'Starting…') : activeHere() ? 'End session' : s.open.length ? 'Start session' : 'Add your game';
+  list('#opens', s.open, 'open');
+  list('#closes', s.close, 'close');
+  drawTimes();
+}
+function list(sel, items, group) {
+  const ul = $(sel);
+  ul.replaceChildren(...items.map(it => {
+    const st = status[it.id];
+    const where = it.screen === 1 ? 'Main screen · ' : it.screen === 2 ? 'Second screen · ' : '';
+    return h('li', {}, h('button', { class: 'row', type: 'button', on: { click: () => openSheet(group, it) } },
+      ic(group === 'close' ? 'x' : it.kind === 'link' ? 'link' : 'app'),
+      h('span', { class: 'nm' }, h('b', { text: it.name }),
+        h('small', { class: it.target ? null : 'warn', text: it.target ? where + it.target : 'Not set yet. Choose what this opens.' })),
+      st ? h('span', { class: 'st ' + (st.ok ? 'ok' : 'bad') }, st.ok ? ic('check') : null, h('span', { text: st.t })) : null));
+  }));
+  if (!items.length) ul.append(h('li', { class: 'empty',
+    text: group === 'open' ? 'Nothing to open yet.' : 'Nothing closes when you start. Add a browser or anything else you want out of the way.' }));
+}
+function toast(text, undo) {
+  clearTimeout(toastT);
+  $('#toast-t').textContent = text;
+  $('#toast-u').hidden = !undo;
+  $('#toast-u').onclick = undo ? () => { undo(); $('#toast').hidden = true; } : null;
+  $('#toast').hidden = false;
+  toastT = setTimeout(() => { $('#toast').hidden = true; }, undo ? 6000 : 3000);
+}
+
+/* ---------- sheet: add, edit, sessions ---------- */
+function openSheet(group, item) {
+  if (running) return;
+  sh = { group, item, kind: item?.kind || 'app', screen: item?.screen || 0 };
+  $('#sh-title').textContent = group === 'session' ? (item ? 'Session' : 'New session') : item ? 'Edit' : group === 'open' ? 'Add something to open' : 'Add an app to close';
+  $('#f-name').value = item?.name || '';
+  $('#f-target').value = item?.target || '';
+  $('#f-force').checked = group === 'session' ? !!item?.auto : !!item?.force;
+  $('#sh-del').hidden = !item || (group === 'session' && state.sessions.length < 2);
+  $('#sh-del').textContent = group === 'session' ? 'Delete session' : 'Remove';
+  $('#fq').value = '';
+  $('#sh-err').hidden = true;
+  syncSheet();
+  $('#sheet').hidden = false;
+  $('.sheet').scrollTop = 0;
+  $('#f-name').focus();
+  if (group !== 'session' || !item) loadFound();
+}
+function syncSheet() {
+  const g = sh.group, link = sh.kind === 'link';
+  $('#sh-kind').hidden = g !== 'open';
+  for (const b of $('#sh-kind').children) b.setAttribute('aria-pressed', String(b.dataset.kind === sh.kind));
+  $('#row-screen').hidden = g !== 'open';
+  for (const b of $('#sh-screen').children) b.setAttribute('aria-pressed', String(+b.dataset.screen === sh.screen));
+  $('#row-target').hidden = g === 'session';
+  $('#row-force').hidden = g === 'open' || (g === 'session' && !sh.item);
+  $('#lb-check').textContent = g === 'close' ? "Force it to close if it won't quit"
+    : `Start by itself when ${sh.item?.open?.[0]?.name || 'the first app'} opens`;
+  $('#lb-target').textContent = g === 'close' ? 'Program name' : link ? 'Link' : 'Path to the app';
+  $('#f-target').placeholder = g === 'close' ? 'chrome.exe' : link ? 'https://… or steam://…' : 'C:\\Games\\Game.exe';
+  $('#found').hidden = g === 'session' && !!sh.item;
+  $('#found-h').textContent = g === 'close' ? 'Open right now' : g === 'session' ? 'Games on this PC' : 'Found on this PC';
+  $('#found-all').hidden = true;
+}
+function closeSheet() { $('#sheet').hidden = true; sh = null; }
+function fail(msg) { $('#sh-err').textContent = msg; $('#sh-err').hidden = false; }
+
+$('#sh-kind').addEventListener('click', e => { const k = e.target.dataset?.kind; if (k) { sh.kind = k; syncSheet(); drawFound(); } });
+$('#sh-screen').addEventListener('click', e => { const k = e.target.dataset?.screen; if (k != null) { sh.screen = +k; syncSheet(); drawFound(); } });
+$('#sh-x').addEventListener('click', closeSheet);
+$('#sheet').addEventListener('pointerdown', e => { if (e.target === e.currentTarget) closeSheet(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && sh) closeSheet(); });
+$('#fq').addEventListener('input', drawFound);
+$('#fq').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+
+$('#f').addEventListener('submit', e => {
+  e.preventDefault();
+  const { group, item, kind, screen } = sh;
+  const name = $('#f-name').value.trim();
+  let target = clean($('#f-target').value);
+  if (!name) return fail('Give it a name.');
+  if (group === 'session') {
+    if (item) { item.name = name; item.auto = $('#f-force').checked; }
+    else { const s = { id: uid(), name, auto: false, open: [], close: [] }; state.sessions.push(s); state.current = s.id; status = {}; }
+  } else {
+    if (group === 'close') {
+      if (!target) return fail('Enter the program name, like chrome.exe.');
+      target = target.split(/[\\/]/).pop();
+      if (!/\.exe$/i.test(target)) target += '.exe';
+    }
+    if (group === 'open' && kind === 'link' && target && !/^[a-z][a-z0-9+.-]*:\/\//i.test(target)) return fail('A link starts with https:// or steam://');
+    const data = group === 'open' ? { name, target, kind, screen } : { name, target, force: $('#f-force').checked };
+    if (item) Object.assign(item, data);
+    else {
+      const s = cur();
+      if (group === 'open' && !s.open.length && s.name === 'My game') s.name = name;
+      s[group].push({ id: uid(), ...data });
+    }
+  }
+  closeSheet(); commit(); toast('Saved');
+});
+$('#sh-del').addEventListener('click', () => {
+  const { group, item } = sh, before = JSON.stringify(state);
+  if (group === 'session') {
+    if (state.active?.sid === item.id) logActive();
+    state.sessions = state.sessions.filter(s => s !== item); state.current = state.sessions[0].id;
+  } else cur()[group] = cur()[group].filter(i => i !== item);
+  closeSheet(); commit();
+  toast(group === 'session' ? 'Session deleted' : 'Removed', () => { state = JSON.parse(before); commit(); });
+});
+$('#edit-s').addEventListener('click', () => openSheet('session', cur()));
+for (const b of document.querySelectorAll('[data-add]')) b.addEventListener('click', () => openSheet(b.dataset.add, null));
+
+/* ---------- what's on this PC ---------- */
+const procs = () => pc('procs');           // [{name, path, win}]
+async function scanApps() {
+  const r = await pc('apps');              // [{name, target, kind, note, dir}]
+  for (const a of r) { const id = /rungameid\/(\d+)/.exec(a.target)?.[1]; if (id && a.dir) steamDirs.set(id, a.dir); }
+  return r.sort((a, b) => a.name.localeCompare(b.name));
+}
+async function scanRunning() {
+  const seen = new Set(), out = [];
+  for (const p of await procs()) {
+    if (!p.win || seen.has(p.name)) continue;
+    seen.add(p.name);
+    out.push({ name: p.name.replace(/\.exe$/, ''), target: p.name, note: p.path || p.name });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+const games = () => (found.open || []).filter(a => a.note === 'Steam' && !state.sessions.some(s => s.name.toLowerCase() === a.name.toLowerCase()));
+const gameSession = a => ({ id: uid(), name: a.name, auto: false, close: [], open: [{ id: uid(), name: a.name, kind: a.kind, target: a.target, screen: 0 }] });
+// The empty starter session gives way to the first real one.
+const dropStarter = () => { state.sessions = state.sessions.filter(s => !(s.name === 'My game' && !s.open.length && !s.close.length)); };
+
+async function loadFound() {
+  const me = sh, key = sh.group === 'close' ? 'close' : 'open';
+  if (!found[key] || key === 'close') {
+    $('#found-list').replaceChildren(h('li', { class: 'empty', text: 'Looking…' }));
+    try { found[key] = key === 'open' ? await scanApps() : await scanRunning(); } catch { found[key] = []; }
+  }
+  if (sh === me) drawFound();
+}
+function drawFound() {
+  if (!sh || $('#found').hidden) return;
+  const g = sh.group, src = g === 'session' ? found.open && games() : found[g];
+  if (!src) return;
+  const q = $('#fq').value.trim().toLowerCase();
+  const items = src.filter(a => !q || a.name.toLowerCase().includes(q)).slice(0, 80);
+  $('#found-list').replaceChildren(...items.map(a => h('li', {}, h('button', { class: 'pick', type: 'button', on: { click() {
+    if (g === 'session') { dropStarter(); const s = gameSession(a); state.sessions.push(s); state.current = s.id; status = {}; closeSheet(); commit(); toast('Session added'); return; }
+    $('#f-name').value = a.name; $('#f-target').value = a.target;
+    if (g === 'open') { sh.kind = a.kind; syncSheet(); }
+    $('#sh-save').focus();
+  } } }, h('b', { text: a.name }), h('small', { text: a.note })))));
+  if (!items.length) $('#found-list').append(h('li', { class: 'empty',
+    text: g === 'session' ? 'No more Steam games found. Name a session above and add its apps yourself.' : 'Nothing found. Enter it yourself above.' }));
+  const all = $('#found-all');
+  all.hidden = g !== 'session' || src.length < 2;
+  all.textContent = `Add a session for all ${src.length} games`;
+}
+$('#found-all').addEventListener('click', () => {
+  const before = JSON.stringify(state), all = games();
+  dropStarter();
+  for (const a of all) state.sessions.push(gameSession(a));
+  if (!sess(state.current)) state.current = state.sessions[0].id;
+  closeSheet(); commit();
+  toast(`${all.length} sessions added`, () => { state = JSON.parse(before); commit(); });
+});
+
+/* ---------- which running program belongs to an item ---------- */
+async function matchOf(o) {
+  const t = clean(o.target);
+  if (mcache.has(t)) return mcache.get(t);
+  let m = null;
+  try {
+    if (o.kind === 'app' && /\.exe$/i.test(t)) m = { p: t, dir: false };
+    else {
+      const r = /\.(lnk|url)$/i.test(t) ? await pc('shortcut', t) : t;
+      const id = /^steam:\/\/rungameid\/(\d+)/i.exec(r)?.[1];
+      if (/\.exe$/i.test(r)) m = { p: r, dir: false };
+      else if (id) {
+        if (!found.open) found.open = await scanApps();
+        if (steamDirs.has(id)) m = { p: steamDirs.get(id), dir: true };
+      }
+    }
+  } catch {}
+  if (m) m.p = m.p.toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
+  mcache.set(t, m);
+  return m;
+}
+const hit = (m, path) => { const p = path.toLowerCase(); return m.dir ? p.startsWith(m.p + '\\') : p === m.p; };
+function place(o, m, set) {
+  if (!o.screen || !m) return;
+  pc('place', m.p, m.dir ? 1 : 0, o.screen).then(r => {
+    if (r !== 'placed') set(o, r === 'noscreen' ? 'Opened, no second screen' : 'Opened, not moved', false);
+  }).catch(() => {});
+}
+
+/* ---------- start and end a session ---------- */
+const set = (it, t, ok = true) => { status[it.id] = { t, ok }; render(); };
+
+async function run(s) {
+  if (running) return;
+  if (!s.open.length) { state.current = s.id; render(); return openSheet('open', null); }
+  if (sh) closeSheet();
+  if (state.active) logActive();
+  running = true; mode = 'start'; status = {}; state.current = s.id; render();
+  const closed = []; let bad = 0;
+  try {
+    const ps = await procs().catch(() => []);
+    for (const c of s.close) {
+      const t = clean(c.target).toLowerCase(), hits = ps.filter(p => p.name === t);
+      if (!hits.length) { set(c, 'Not running'); continue; }
+      try {
+        if (await pc('closeName', t, c.force ? 1 : 0)) { set(c, 'Closed'); closed.push({ id: c.id, name: c.name, path: hits.find(p => p.path)?.path || '' }); }
+        else { bad++; set(c, 'Still open', false); }
+      } catch { bad++; set(c, 'Failed', false); }
+    }
+    for (const o of s.open) {
+      const t = clean(o.target);
+      if (!t) { bad++; set(o, 'Not set', false); continue; }
+      const m = await matchOf(o);
+      if (m && ps.some(p => p.path && hit(m, p.path))) { set(o, 'Already open'); place(o, m, set); continue; }
+      try { await pc('open', t); set(o, 'Opened'); place(o, m, set); } catch { bad++; set(o, 'Failed', false); }
+      await pc('sleep', 500);
+    }
+    state.active = { sid: s.id, start: Date.now(), closed, exe: '', seen: false, gameEnd: null };
+  } finally { running = false; commit(); }
+  toast(bad ? `Started, ${bad} need${bad === 1 ? 's' : ''} a look` : 'Session started');
+}
+async function end(s) {
+  if (running || !state.active) return;
+  if (sh) closeSheet();
+  running = true; mode = 'end'; status = {}; render();
+  const a = state.active; let bad = 0;
+  try {
+    const ps = await procs().catch(() => []);
+    for (const o of s.open) {
+      const m = o.target ? await matchOf(o) : null;
+      if (!m) { set(o, 'Left open'); continue; }
+      if (!ps.some(p => p.path && hit(m, p.path))) { set(o, 'Not running'); continue; }
+      try { if (await pc('closePath', m.p, m.dir ? 1 : 0)) set(o, 'Closed'); else { bad++; set(o, 'Still open', false); } }
+      catch { bad++; set(o, 'Failed', false); }
+    }
+    for (const c of a.closed || []) {
+      const p = clean(c.path); if (!p) continue;
+      try { await pc('open', p); set(c, 'Reopened'); } catch { set(c, 'Failed', false); }
+    }
+    logActive();
+  } finally { running = false; commit(); }
+  const l = state.log.at(-1);
+  toast(bad ? `Ended, ${bad} still open` : `Session ended · played ${fmt(l.end - l.start)}`);
+}
+$('#go').addEventListener('click', () => activeHere() ? end(cur()) : run(cur()));
+
+/* ---------- watch for the game opening and closing; main.go calls this every 6 seconds ---------- */
+let ticking = false; const up = new Map();
+async function tick() {
+  if (running || ticking) return;
+  ticking = true;
+  try {
+    const ps = await procs(), names = new Set(ps.map(p => p.name)), a = state.active;
+    const added = !prevNames || [...names].some(n => !prevNames.has(n));
+    prevNames = names;
+    // Which "starts with the game" games have just opened since the last look.
+    let opened = null;
+    for (const s of state.sessions) {
+      const m = s.auto && s.open[0]?.target ? await matchOf(s.open[0]) : null;
+      if (!m) { up.delete(s.id); continue; }
+      const now = ps.some(p => p.path && hit(m, p.path));
+      if (now && up.get(s.id) === false) opened ||= s;
+      up.set(s.id, now);
+    }
+    if (running) return;
+    if (a) {
+      if (!a.exe && added) {
+        const g = sess(a.sid)?.open[0], m = g?.target ? await matchOf(g) : null;
+        if (m && !m.dir) a.exe = m.p.split('\\').pop();
+        else if (m) a.exe = ps.find(p => p.win && p.path && hit(m, p.path))?.name || '';
+        if (a.exe) save(); else if (m) prevNames = null;   // its window isn't up yet, look again next time
+      }
+      if (a.exe) {
+        if (names.has(a.exe)) { a.seen = true; if (a.gameEnd) { a.gameEnd = null; save(); } }
+        else if (a.seen && !a.gameEnd) { a.gameEnd = Date.now(); save(); }
+      }
+      sum(); drawTimes();
+      if (opened && a.gameEnd && opened.id !== a.sid) run(opened);
+    } else if (opened) run(opened);
+  } catch {} finally { ticking = false; }
+}
+
+/* ---------- tray menu ---------- */
+function setTray() {
+  const run1 = state.active?.sid;
+  pc('tray', JSON.stringify({ tip: run1 ? 'Session running' : 'Session Launcher',
+    items: state.sessions.map(s => ({ id: s.id, label: (run1 === s.id ? 'End ' : 'Start ') + s.name })) })).catch(() => {});
+}
+window.__tray = id => { const s = sess(id); if (!s) return; if (state.active?.sid === id) { state.current = id; end(s); } else run(s); };
+
+(async () => {
+  render();
+  try { const s = JSON.parse(await pc('load')); if (s?.sessions?.length) state = norm(s); } catch {}
+  render(); setTray(); tick();
+})();
+</script>
+</body>
+</html>
