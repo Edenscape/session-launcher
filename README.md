@@ -13,6 +13,9 @@ The app isn't signed, so Windows may say it doesn't recognise it the first time.
 
 It needs Microsoft Edge WebView2, which Windows 11 already has. The app tells you if it's missing.
 
+The window is frosted glass on Windows 11 version 22H2 or later, with **Transparency effects** on in Windows settings. Older
+versions show the same colours on a solid background.
+
 ## What it does
 
 - Finds your Steam games and Start menu apps, so you can pick instead of typing paths.
@@ -31,7 +34,7 @@ delete the exe, then delete the `Session Launcher` folders in `%APPDATA%` and `%
 
 ## Building it
 
-`page.html` is what you see, `main.go` is the window and tray icon, and `win.go` is everything that touches Windows.
+`page.html` is what you see, `main.go` and `frost.go` are the frosted window and tray icon, and `win.go` is everything that touches Windows.
 
 ```
 python build_page.py

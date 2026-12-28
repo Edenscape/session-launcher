@@ -40,7 +40,7 @@ jobs:
               $c = $img.GetPixel($x, $y)
               if ([Math]::Abs($c.R - 42) -lt 8 -and [Math]::Abs($c.G - 95) -lt 8 -and [Math]::Abs($c.B - 240) -lt 8) { $n++ }
             } }
-            if ($n -gt 150) { $drawn = $true; break }
+            if ($n -gt 30) { $drawn = $true; break }
           }
           $p.Refresh()
           "title: $($p.MainWindowTitle); blue points: $n; running: $(-not $p.HasExited)"

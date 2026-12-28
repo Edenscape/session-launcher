@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 	"unsafe"
@@ -353,7 +354,7 @@ func main() {
 	wc := wndClassEx{WndProc: windows.NewCallback(wndProc), Instance: inst, Icon: icon, Cursor: cur, Background: 6, ClassName: w16(class)}
 	wc.Size = uint32(unsafe.Sizeof(wc))
 	pRegisterClassEx.Call(uintptr(unsafe.Pointer(&wc)))
-	hwnd, _, _ = pCreateWindowEx.Call(0, uintptr(unsafe.Pointer(w16(class))), uintptr(unsafe.Pointer(w16(title))), wsOverlappedWindow,
+	hwnd, _, _ = pCreateWindowEx.Call(windowStyle(), uintptr(unsafe.Pointer(w16(class))), uintptr(unsafe.Pointer(w16(title))), wsOverlappedWindow,
 		cwUseDefault, cwUseDefault, 496, 800, 0, 0, inst, 0)
 	if hwnd == 0 {
 		alert("Session Launcher couldn't open its window. Restart the PC and try again.")
@@ -406,6 +407,10 @@ func main() {
 	}
 	webReady = true
 	web.Resize()
+	if frost(hwnd) {
+		web.SetBackgroundColour(0, 0, 0, 0) // clear, so the blur shows through
+		page = strings.Replace(page, "<html ", `<html class="frost" `, 1)
+	}
 	web.NavigateToString(page)
 
 	taskbarUp = registerMessage("TaskbarCreated")
