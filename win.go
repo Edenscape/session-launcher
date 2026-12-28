@@ -330,26 +330,34 @@ func screens() []monitorInfo {
 	return s
 }
 
-// place moves a program's window to a screen and maximises it there.
-func place(m string, dir bool, screen int, wait time.Duration) string {
+// place moves a program's window to a screen and maximises it there. It waits
+// up to wait for the first window, then keeps watching for settle longer, since
+// a game often swaps a splash or launcher window for its real one.
+func place(m string, dir bool, screen int, wait, settle time.Duration) string {
 	s := screens()
 	if screen < 1 || screen > len(s) {
 		return "noscreen"
 	}
 	a := s[screen-1].Work
-	for end := time.Now().Add(wait); time.Now().Before(end); time.Sleep(700 * time.Millisecond) {
+	done := map[uintptr]bool{}
+	hard := time.Now().Add(wait + settle)
+	for end := time.Now().Add(wait); time.Now().Before(end) && time.Now().Before(hard); time.Sleep(700 * time.Millisecond) {
 		ids := map[uint32]bool{}
 		for _, p := range running(func(p proc) bool { return pathHit(m, dir, p.Path) }) {
 			ids[p.pid] = true
 		}
 		for _, w := range listWindows() {
-			if ids[w.pid] && w.vis && w.titled {
+			if ids[w.pid] && w.vis && w.titled && !done[w.h] {
 				pShowWindow.Call(w.h, swRestore)
 				pSetWindowPos.Call(w.h, 0, uintptr(a.L), uintptr(a.T), uintptr(a.R-a.L), uintptr(a.B-a.T), swpNoZOrder|swpNoActivate)
 				pShowWindow.Call(w.h, swMaximize)
-				return "placed"
+				done[w.h] = true
+				end = time.Now().Add(settle)
 			}
 		}
+	}
+	if len(done) > 0 {
+		return "placed"
 	}
 	return "nowindow"
 }

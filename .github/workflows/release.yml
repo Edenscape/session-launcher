@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]   # builds and tests without releasing
     tags: ['v*']
+  pull_request:        # builds and tests a proposed change
   workflow_dispatch:
 permissions:
   contents: read

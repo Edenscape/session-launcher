@@ -16,10 +16,10 @@ func TestCloseAndPlace(t *testing.T) {
 	if err := openTarget(np); err != nil {
 		t.Fatal(err)
 	}
-	if r := place(np, false, 1, 15*time.Second); r != "placed" {
+	if r := place(np, false, 1, 15*time.Second, 2*time.Second); r != "placed" {
 		t.Fatal(r)
 	}
-	if r := place(np, false, 5, time.Second); r != "noscreen" {
+	if r := place(np, false, 5, time.Second, time.Second); r != "noscreen" {
 		t.Fatal(r)
 	}
 	var got proc
