@@ -137,9 +137,9 @@ func call(fn string, a []string) (v any, err error) {
 	case "closeName":
 		return closeProcs(func(p proc) bool { return p.Name == arg(0) }, num(1) == 1), nil
 	case "closePath":
-		return closeProcs(func(p proc) bool { return pathHit(arg(0), num(1) == 1, p.Path) }, false), nil
+		return closeProcs(func(p proc) bool { return pathHit(arg(0), num(1) == 1, p.Path) }, num(2) == 1), nil
 	case "place":
-		return place(arg(0), num(1) == 1, num(2), 45*time.Second), nil
+		return place(arg(0), num(1) == 1, num(2), 3*time.Minute, 40*time.Second), nil
 	case "tray":
 		var t trayMenu
 		if err := json.Unmarshal([]byte(arg(0)), &t); err != nil {

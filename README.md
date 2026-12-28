@@ -18,8 +18,9 @@ It needs Microsoft Edge WebView2, which Windows 11 already has. The app tells yo
 - Finds your Steam games and Start menu apps, so you can pick instead of typing paths.
 - Closes apps you don't want running first, and reopens them afterwards.
 - Puts each window on the main or second screen.
-- Starts a session by itself when the game opens (the pencil button), while the launcher is running.
-- Adds up your play time each week.
+- Starts a session by itself when the game opens, and can end it a minute after the game closes (both under the pencil button), while the launcher is running.
+- Adds up your play time each week, counting only while the game is open.
+- Offers to force an app closed if it won't quit when a session ends.
 
 Closing the window keeps it running by the clock. Right-click its icon there to quit. Alt+Shift+G brings the window up.
 

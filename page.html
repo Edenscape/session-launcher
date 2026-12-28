@@ -115,6 +115,7 @@ main{padding-bottom:96px!important}
 <div id="row-screen"><div class="fld">Where it opens</div>
 <div class="seg" id="sh-screen" style="margin-top:6px"><button type="button" data-screen="0">Leave it</button><button type="button" data-screen="1">Main screen</button><button type="button" data-screen="2">Second screen</button></div></div>
 <label class="chk" id="row-force"><input type="checkbox" id="f-force"><span id="lb-check"></span></label>
+<label class="chk" id="row-end"><input type="checkbox" id="f-end"><span>End by itself a minute after the game closes</span></label>
 <p id="sh-err" role="alert" hidden></p>
 <div class="acts"><button type="submit" id="sh-save">Save</button><button type="button" id="sh-del">Remove</button></div>
 <div id="found" hidden><h3 id="found-h"></h3>
@@ -157,10 +158,11 @@ function h(tag, props = {}, ...kids) {
 
 /* ---------- state ---------- */
 const fresh = () => { const id = uid(); return { v: 2, current: id, active: null, log: [], sessions: [{ id, name: 'My game', auto: false, close: [], open: [] }] }; };
-const norm = s => { s.log ||= []; s.active ||= null; return s; };
+const norm = s => { s.log ||= []; s.active ||= null; const a = s.active; if (a && a.play === undefined) { a.play = a.start; a.track = !!a.exe; } return s; };
 
 let state = fresh(), running = false, mode = 'start', status = {}, sh = null;
-let found = { open: null, close: null }, toastT, prevNames = null;
+let found = { open: null, close: null }, toastT, prevNames = null, beatSaved = 0;
+const GAP = 180000; /* longer than this without a check means the PC slept or the app was closed */
 const steamDirs = new Map(), mcache = new Map();
 const cur = () => state.sessions.find(s => s.id === state.current) || state.sessions[0];
 const sess = id => state.sessions.find(s => s.id === id);
@@ -176,23 +178,33 @@ function played(sid) {
   const ws = weekStart(), a = state.active;
   let t = 0;
   for (const l of state.log) if (l.sid === sid && l.end > ws) t += l.end - Math.max(l.start, ws);
-  if (a && a.sid === sid) t += Math.max(0, (a.gameEnd || Date.now()) - Math.max(a.start, ws));
+  if (a && a.sid === sid && a.play) t += Math.max(0, (a.gameEnd || Date.now()) - Math.max(a.play, ws));
   return t;
 }
 function logActive() {
   const a = state.active; if (!a) return;
-  state.log.push({ sid: a.sid, name: sess(a.sid)?.name || '', start: a.start, end: a.gameEnd || Date.now() });
-  if (state.log.length > 600) state.log.splice(0, state.log.length - 600);
+  cut(a, a.gameEnd || Date.now());
   state.active = null;
+}
+/* Play time is logged in stretches: from when the game is seen running to when it closes. */
+function cut(a, end) {
+  if (a.play && end - a.play >= 1000) state.log.push({ sid: a.sid, name: sess(a.sid)?.name || '', start: a.play, end });
+  if (state.log.length > 600) state.log.splice(0, state.log.length - 600);
+  a.play = null;
+}
+function sessionPlayed(a) {
+  let t = a.play ? Math.max(0, (a.gameEnd || Date.now()) - a.play) : 0;
+  for (const l of state.log) if (l.sid === a.sid && l.start >= a.start) t += l.end - l.start;
+  return t;
 }
 
 /* ---------- render ---------- */
 function sum() {
   const s = cur(), a = state.active;
   $('#ssum').textContent = a && a.sid === s.id
-    ? (a.gameEnd ? `Game closed · played ${fmt(a.gameEnd - a.start)}` : `Running ${fmt(Date.now() - a.start)}`)
+    ? (a.gameEnd ? `Game closed · played ${fmt(sessionPlayed(a))}` : a.play ? `${a.track ? 'Playing' : 'Running'} ${fmt(sessionPlayed(a))}` : 'Waiting for the game to open')
     : !s.open.length ? 'Add your game first, then the apps you use with it'
-    : `Opens ${s.open.length}` + (s.close.length ? ` · closes ${s.close.length} first` : '') + (s.auto ? ' · starts with the game' : '');
+    : `Opens ${s.open.length}` + (s.close.length ? ` · closes ${s.close.length} first` : '') + (s.auto ? ' · starts with the game' : '') + (s.autoEnd ? ' · ends with the game' : '');
 }
 function drawTimes() {
   const rows = state.sessions.map(s => [s.name, played(s.id)]).filter(r => r[1] >= 30000);
@@ -227,13 +239,14 @@ function list(sel, items, group) {
   if (!items.length) ul.append(h('li', { class: 'empty',
     text: group === 'open' ? 'Nothing to open yet.' : 'Nothing closes when you start. Add a browser or anything else you want out of the way.' }));
 }
-function toast(text, undo) {
+function toast(text, undo, label = 'Undo') {
   clearTimeout(toastT);
   $('#toast-t').textContent = text;
   $('#toast-u').hidden = !undo;
+  $('#toast-u').textContent = label;
   $('#toast-u').onclick = undo ? () => { undo(); $('#toast').hidden = true; } : null;
   $('#toast').hidden = false;
-  toastT = setTimeout(() => { $('#toast').hidden = true; }, undo ? 6000 : 3000);
+  toastT = setTimeout(() => { $('#toast').hidden = true; }, undo ? (label === 'Undo' ? 6000 : 15000) : 3000);
 }
 
 /* ---------- sheet: add, edit, sessions ---------- */
@@ -244,6 +257,7 @@ function openSheet(group, item) {
   $('#f-name').value = item?.name || '';
   $('#f-target').value = item?.target || '';
   $('#f-force').checked = group === 'session' ? !!item?.auto : !!item?.force;
+  $('#f-end').checked = !!item?.autoEnd;
   $('#sh-del').hidden = !item || (group === 'session' && state.sessions.length < 2);
   $('#sh-del').textContent = group === 'session' ? 'Delete session' : 'Remove';
   $('#fq').value = '';
@@ -262,6 +276,7 @@ function syncSheet() {
   for (const b of $('#sh-screen').children) b.setAttribute('aria-pressed', String(+b.dataset.screen === sh.screen));
   $('#row-target').hidden = g === 'session';
   $('#row-force').hidden = g === 'open' || (g === 'session' && !sh.item);
+  $('#row-end').hidden = !(g === 'session' && sh.item);
   $('#lb-check').textContent = g === 'close' ? "Force it to close if it won't quit"
     : `Start by itself when ${sh.item?.open?.[0]?.name || 'the first app'} opens`;
   $('#lb-target').textContent = g === 'close' ? 'Program name' : link ? 'Link' : 'Path to the app';
@@ -288,7 +303,7 @@ $('#f').addEventListener('submit', e => {
   let target = clean($('#f-target').value);
   if (!name) return fail('Give it a name.');
   if (group === 'session') {
-    if (item) { item.name = name; item.auto = $('#f-force').checked; }
+    if (item) { item.name = name; item.auto = $('#f-force').checked; item.autoEnd = $('#f-end').checked; }
     else { const s = { id: uid(), name, auto: false, open: [], close: [] }; state.sessions.push(s); state.current = s.id; status = {}; }
   } else {
     if (group === 'close') {
@@ -432,7 +447,11 @@ async function run(s) {
       try { await pc('open', t); set(o, 'Opened'); place(o, m, set); } catch { bad++; set(o, 'Failed', false); }
       await pc('sleep', 500);
     }
-    state.active = { sid: s.id, start: Date.now(), closed, exe: '', seen: false, gameEnd: null };
+    // The first thing a session opens is its game; play time runs only while that is up.
+    const gm = s.open[0]?.target ? await matchOf(s.open[0]) : null, t0 = Date.now();
+    const exe = !gm ? '' : !gm.dir ? gm.p.split('\\').pop() : ps.find(p => p.win && p.path && hit(gm, p.path))?.name || '';
+    const up0 = !!exe && ps.some(p => p.name === exe);
+    state.active = { sid: s.id, start: t0, play: !gm || up0 ? t0 : null, track: !!gm, closed, exe, seen: up0, gameEnd: null, beat: t0 };
   } finally { running = false; commit(); }
   toast(bad ? `Started, ${bad} need${bad === 1 ? 's' : ''} a look` : 'Session started');
 }
@@ -440,24 +459,44 @@ async function end(s) {
   if (running || !state.active) return;
   if (sh) closeSheet();
   running = true; mode = 'end'; status = {}; render();
-  const a = state.active; let bad = 0;
+  const a = state.active, stuck = []; let tp = 0;
   try {
     const ps = await procs().catch(() => []);
     for (const o of s.open) {
       const m = o.target ? await matchOf(o) : null;
       if (!m) { set(o, 'Left open'); continue; }
       if (!ps.some(p => p.path && hit(m, p.path))) { set(o, 'Not running'); continue; }
-      try { if (await pc('closePath', m.p, m.dir ? 1 : 0)) set(o, 'Closed'); else { bad++; set(o, 'Still open', false); } }
-      catch { bad++; set(o, 'Failed', false); }
+      let ok = false;
+      try { ok = await pc('closePath', m.p, m.dir ? 1 : 0, 0); } catch {}
+      if (ok) set(o, 'Closed'); else { stuck.push({ o, m }); set(o, 'Still open', false); }
     }
     for (const c of a.closed || []) {
       const p = clean(c.path); if (!p) continue;
       try { await pc('open', p); set(c, 'Reopened'); } catch { set(c, 'Failed', false); }
     }
+    tp = sessionPlayed(a);
     logActive();
   } finally { running = false; commit(); }
-  const l = state.log.at(-1);
-  toast(bad ? `Ended, ${bad} still open` : `Session ended · played ${fmt(l.end - l.start)}`);
+  if (stuck.length) toast(`Ended, ${stuck.length} still open`, () => forceClose(stuck), 'Force close');
+  else toast(`Session ended · played ${fmt(tp)}`);
+}
+async function forceClose(list) {
+  for (const { o, m } of list) {
+    let ok = false;
+    try { ok = await pc('closePath', m.p, m.dir ? 1 : 0, 1); } catch {}
+    set(o, ok ? 'Closed' : 'Still open', ok);
+  }
+}
+/* A session left running when the app or PC shut down: close it off at the last time it was seen. */
+async function recover() {
+  const a = state.active, now = Date.now();
+  if (!a || now - (a.beat || a.start) < GAP) return;
+  const wasOpen = a.track && a.exe && !a.gameEnd;
+  cut(a, a.gameEnd || a.beat || a.start);
+  const ps = wasOpen ? await procs().catch(() => []) : [];
+  if (ps.some(p => p.name === a.exe)) { a.play = now; a.beat = now; a.seen = true; }
+  else state.active = null;
+  save();
 }
 $('#go').addEventListener('click', () => activeHere() ? end(cur()) : run(cur()));
 
@@ -481,6 +520,10 @@ async function tick() {
     }
     if (running) return;
     if (a) {
+      const now = Date.now();
+      if (a.beat && now - a.beat > GAP) { cut(a, a.gameEnd || a.beat); a.play = a.track ? null : now; }
+      a.beat = now;
+      if (now - beatSaved > 60000) { beatSaved = now; save(); }
       if (!a.exe && added) {
         const g = sess(a.sid)?.open[0], m = g?.target ? await matchOf(g) : null;
         if (m && !m.dir) a.exe = m.p.split('\\').pop();
@@ -488,11 +531,14 @@ async function tick() {
         if (a.exe) save(); else if (m) prevNames = null;   // its window isn't up yet, look again next time
       }
       if (a.exe) {
-        if (names.has(a.exe)) { a.seen = true; if (a.gameEnd) { a.gameEnd = null; save(); } }
-        else if (a.seen && !a.gameEnd) { a.gameEnd = Date.now(); save(); }
+        if (names.has(a.exe)) {
+          a.seen = true;
+          if (a.gameEnd || !a.play) { if (a.gameEnd) cut(a, a.gameEnd); a.play = now; a.gameEnd = null; save(); }
+        } else if (a.seen && !a.gameEnd) { a.gameEnd = now; save(); }
       }
       sum(); drawTimes();
       if (opened && a.gameEnd && opened.id !== a.sid) run(opened);
+      else if (a.gameEnd && now - a.gameEnd >= 60000 && sess(a.sid)?.autoEnd) { state.current = a.sid; end(sess(a.sid)); }
     } else if (opened) run(opened);
   } catch {} finally { ticking = false; }
 }
@@ -507,7 +553,7 @@ window.__tray = id => { const s = sess(id); if (!s) return; if (state.active?.si
 
 (async () => {
   render();
-  try { const s = JSON.parse(await pc('load')); if (s?.sessions?.length) state = norm(s); } catch {}
+  try { const s = JSON.parse(await pc('load')); if (s?.sessions?.length) { state = norm(s); await recover(); } } catch {}
   render(); setTray(); tick();
 })();
 </script>
