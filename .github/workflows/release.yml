@@ -38,7 +38,7 @@ jobs:
             $n = 0
             for ($x = 0; $x -lt $b.Width; $x += 8) { for ($y = 0; $y -lt $b.Height; $y += 8) {
               $c = $img.GetPixel($x, $y)
-              if ([Math]::Abs($c.R - 42) -lt 8 -and [Math]::Abs($c.G - 95) -lt 8 -and [Math]::Abs($c.B - 240) -lt 8) { $n++ }
+              if (([Math]::Abs($c.R - 65) + [Math]::Abs($c.G - 104) + [Math]::Abs($c.B - 204)) -lt 20 -or ([Math]::Abs($c.R - 52) + [Math]::Abs($c.G - 92) + [Math]::Abs($c.B - 191)) -lt 20) { $n++ }
             } }
             if ($n -gt 30) { $drawn = $true; break }
           }

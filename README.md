@@ -13,8 +13,8 @@ The app isn't signed, so Windows may say it doesn't recognise it the first time.
 
 It needs Microsoft Edge WebView2, which Windows 11 already has. The app tells you if it's missing.
 
-The window is frosted glass on Windows 11 version 22H2 or later, with **Transparency effects** on in Windows settings. Older
-versions show the same colours on a solid background.
+The column with the title is frosted glass over your desktop on Windows 11 version 22H2 or later, with **Transparency effects** on in
+Windows settings. Older versions show the same colours on a solid background.
 
 ## What it does
 
